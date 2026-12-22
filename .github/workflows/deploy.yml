@@ -30,23 +30,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Build project and locate entry-point
+      - name: Patch esbuild.js and Build project
         run: |
+          # 自动为 esbuild.js 补充 external 排除项，修复上游子模块新增 Node 原生模块导致的打包报错
+          node -e '
+            const fs = require("fs");
+            let code = fs.readFileSync("esbuild.js", "utf8");
+            const missingExternals = `"dgram", "fs", "net", "stream/promises", "tls", "node:dgram", "node:fs", "node:net", "node:stream/promises", "node:tls"`;
+            if (code.includes("external:")) {
+              code = code.replace(/external:\s*\[/, `external: [${missingExternals}, `);
+            } else {
+              code = code.replace(/bundle:\s*true,/, `bundle: true, external: [${missingExternals}],`);
+            }
+            fs.writeFileSync("esbuild.js", code);
+          '
           pnpm build
-          # 若根目录 dist/_worker.js 不存在，则自动在全局查找编译生成的 _worker.js 并复制过去
-          if [ ! -f "dist/_worker.js" ]; then
-            mkdir -p dist
-            FOUND_FILE=$(find . -maxdepth 4 -not -path "./node_modules/*" -not -path "./.git/*" -name "_worker.js" | head -n 1)
-            if [ -n "$FOUND_FILE" ]; then
-              echo "Found built file at: $FOUND_FILE"
-              cp "$FOUND_FILE" dist/_worker.js
-            else
-              # 兜底：若没有叫 _worker.js 的产物，则执行根目录的 esbuild.js 直接生成
-              echo "Running esbuild.js directly..."
-              node esbuild.js
-            fi
-          fi
-          ls -lh dist/
 
       - name: Deploy to Cloudflare Workers
         env:
