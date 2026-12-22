@@ -14,7 +14,7 @@ jobs:
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
-          submodules: recursive # 必须拉取子模块，否则构建会报错
+          submodules: recursive # 必须递归拉取 src/sub/backend 子模块
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -30,8 +30,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Build project
-        run: pnpm build
+      - name: Build project and verify output
+        run: |
+          pnpm build
+          ls -la dist/ || true
+          # 兼容不同构建产物命名：若生成了 index.js 或 worker.js 而非 _worker.js，自动复制一份为 _worker.js
+          if [ ! -f "dist/_worker.js" ]; then
+            if [ -f "dist/index.js" ]; then
+              cp dist/index.js dist/_worker.js
+            elif [ -f "dist/worker.js" ]; then
+              cp dist/worker.js dist/_worker.js
+            fi
+          fi
 
       - name: Deploy to Cloudflare Workers
         env:
