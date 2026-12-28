@@ -11,18 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     name: Build and Deploy Worker
     steps:
-      - name: 1. 检出代码
+      - name: 1. 检出代码（包含 Submodule 子模块）
         uses: actions/checkout@v4
+        with:
+          submodules: recursive # 关键配置：拉取 sub/ 目录下的核心代码
 
       - name: 2. 安装 Node.js 22 环境
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 3. 安装依赖并直接打包入口文件
+      - name: 3. 安装依赖并执行官方构建脚本
         run: |
           npm install
-          npx esbuild ./src/worker.js --bundle --format=esm --outfile=dist/_worker.js
+          npm run build
 
       - name: 4. 部署至 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
