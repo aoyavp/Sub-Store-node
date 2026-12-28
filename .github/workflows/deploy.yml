@@ -24,7 +24,9 @@ jobs:
       - name: 安装依赖并构建
         run: |
           npm install
+          npm install --prefix src/sub/backend
           npm run build
+          test -f dist/_worker.js
 
       - name: 部署到 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
