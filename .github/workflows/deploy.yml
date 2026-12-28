@@ -1,59 +1,81 @@
 
-name: Sub-Store Deploy
+name: Deploy Sub-Store to Cloudflare Workers
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: sub-store-cloudflare-deploy
+  cancel-in-progress: true
+
 jobs:
-  build:
+  deploy:
+    name: Build and Deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout
+      # 1. 拉取仓库及所有子模块
+      - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0
 
+      # 2. 安装 pnpm
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 10
+          run_install: false
 
+      # 3. 安装 Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: 22
+          cache: pnpm
 
-      - name: Install Dependencies
+      # 4. 检查 Sub-Store 子模块
+      - name: Verify Submodule
         run: |
-          npm install
-          cd src/sub/backend
-          pnpm install --ignore-workspace --no-frozen-lockfile
+          echo "Checking Sub-Store submodule..."
+          test -f src/sub/backend/package.json || {
+            echo "ERROR: Sub-Store submodule is missing!"
+            exit 1
+          }
+          echo "Submodule initialized successfully."
 
+      # 5. 安装依赖
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      # 6. 清除旧构建文件并重新构建
       - name: Build Worker
         run: |
-          cd "$GITHUB_WORKSPACE"
+          rm -rf dist
+          pnpm build
 
-          sed -i "s/platform: 'browser',/platform: 'browser', external: ['dgram', 'fs', 'net', 'stream\/promises', 'tls', 'node:*'],/" esbuild.js
+      # 7. 验证构建产物
+      - name: Verify Build Output
+        run: |
+          if [ ! -s dist/_worker.js ]; then
+            echo "ERROR: dist/_worker.js does not exist or is empty!"
+            exit 1
+          fi
 
-          sed -i "s/sourcemap: false,/sourcemap: 'external',/" esbuild.js
+          echo "Worker build completed."
+          ls -lh dist/_worker.js
 
-          npm run build
-
-          test -s dist/_worker.js
-          test -s dist/_worker.js.map
-
-      - name: Upload Diagnostic Files
-        uses: actions/upload-artifact@v4
-        with:
-          name: sub-store-diagnostic
-          path: |
-            dist/_worker.js
-            dist/_worker.js.map
-          retention-days: 3
+      # 8. 部署到 Cloudflare
+      - name: Deploy to Cloudflare
+        run: pnpm exec wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
