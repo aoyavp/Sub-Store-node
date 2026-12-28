@@ -1,12 +1,47 @@
-      - name: Build Worker with Source Maps
+
+name: Sub-Store Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Dependencies
         run: |
           npm install
-
           cd src/sub/backend
           pnpm install --ignore-workspace --no-frozen-lockfile
-          cd ../../..
 
-          # 临时启用 Source Map，不修改仓库文件
+      - name: Build Worker
+        run: |
+          cd "$GITHUB_WORKSPACE"
+
+          sed -i "s/platform: 'browser',/platform: 'browser', external: ['dgram', 'fs', 'net', 'stream\/promises', 'tls', 'node:*'],/" esbuild.js
+
           sed -i "s/sourcemap: false,/sourcemap: 'external',/" esbuild.js
 
           npm run build
@@ -14,7 +49,6 @@
           test -s dist/_worker.js
           test -s dist/_worker.js.map
 
-      # 保存诊断文件
       - name: Upload Diagnostic Files
         uses: actions/upload-artifact@v4
         with:
