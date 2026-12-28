@@ -3,7 +3,7 @@ name: Deploy Sub-Store to Cloudflare Workers
 on:
   push:
     branches:
-      - main # 如果你的默认分支是 master，请改为 master
+      - main # 若默认分支为 master 请修改此处
   workflow_dispatch:
 
 jobs:
@@ -17,15 +17,16 @@ jobs:
       - name: 2. 安装 Node.js 22 环境
         uses: actions/setup-node@v4
         with:
-          node-version: '22' # 升级至 22，消除 wrangler 引擎版本警告
+          node-version: '22'
 
-      - name: 3. 安装依赖
-        run: npm install
+      - name: 3. 安装依赖并执行项目构建
+        run: |
+          npm install
+          npm run build
 
       - name: 4. 部署至 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # 直接使用仓库自带的 wrangler 配置进行部署，无需手动指定入口文件
           command: deploy
