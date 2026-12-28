@@ -3,7 +3,7 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches:
-      - main # 如果你的仓库默认分支是 master，请改为 master
+      - main # 若默认分支为 master，请改为 master
   workflow_dispatch:
 
 jobs:
@@ -30,6 +30,8 @@ jobs:
         run: |
           npm install
           (cd src/sub/backend && pnpm install --ignore-workspace --no-frozen-lockfile)
+          # 在工作流内存中临时为 esbuild 注入 external 配置，不修改仓库源文件
+          sed -i "s/platform: 'browser',/platform: 'browser', external: ['dgram', 'fs', 'net', 'stream\/promises', 'tls', 'node:*'],/" esbuild.js
           npm run build
           test -f dist/_worker.js
 
@@ -39,3 +41,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.110.0'
+          command: deploy --compatibility-flags=nodejs_compat
