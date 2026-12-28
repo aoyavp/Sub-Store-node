@@ -1,0 +1,37 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main # 如果你的默认分支是 master，请改为 master
+  workflow_dispatch: # 允许在 GitHub 网页端手动点击运行
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy Worker
+    steps:
+      - name: Checkout 代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node.js 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 安装依赖并构建
+        run: |
+          npm install
+          # 如果 package.json 中有 build 脚本（如打包单文件或编译前端），取消下面这行的注释：
+          # npm run build
+
+      - name: 部署到 Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # 如果需要通过工作流注入 Worker 环境变量（如后端路径），可添加如下 secrets 参数：
+          # secrets: |
+          #   SUB_STORE_FRONTEND_BACKEND_PATH
+        env:
+          SUB_STORE_FRONTEND_BACKEND_PATH: ${{ secrets.SUB_STORE_FRONTEND_BACKEND_PATH }}
