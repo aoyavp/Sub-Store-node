@@ -16,19 +16,23 @@ jobs:
         with:
           submodules: recursive
 
-      - name: 2. 安装 Node.js 22 与 pnpm 环境
+      - name: 2. 安装指定版本的 pnpm (11.0.9)
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.9
+
+      - name: 3. 安装 Node.js 22 环境
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 3. 启用 pnpm 并安装全部依赖及构建
+      - name: 4. 安装全部依赖并执行构建
         run: |
-          corepack enable
           npm install
-          pnpm --dir src/sub/backend install --no-frozen-lockfile
+          pnpm --dir src/sub/backend install --no-frozen-lockfile --pm-on-fail=ignore
           npm run build
 
-      - name: 4. 部署至 Cloudflare Workers
+      - name: 5. 部署至 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
