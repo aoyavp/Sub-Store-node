@@ -21,10 +21,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 3. 安装依赖并直接打包 Worker
+      - name: 3. 安装根目录及子模块依赖并构建
         run: |
           npm install
-          npx esbuild ./src/worker.js --bundle --format=esm --platform=browser --external:node:* --outfile=dist/_worker.js
+          npm install --prefix src/sub/backend
+          npm run build
 
       - name: 4. 部署至 Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
