@@ -1,44 +1,84 @@
-name: Deploy to Cloudflare Workers
+
+name: Deploy Sub-Store to Cloudflare Workers
 
 on:
   push:
     branches:
-      - main # 若默认分支为 master，请改为 master
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sub-store-worker-deploy
+  cancel-in-progress: true
 
 jobs:
   deploy:
+    name: Build and Deploy
     runs-on: ubuntu-latest
-    name: Deploy Worker
+
     steps:
-      - name: Checkout 代码及子模块
+      # 1. 获取仓库及子模块
+      - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: 安装 pnpm
+      # 2. 安装 pnpm
+      - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9
 
-      - name: 设置 Node.js 环境
+      # 3. 安装 Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 安装依赖并构建
-        run: |
-          npm install
-          (cd src/sub/backend && pnpm install --ignore-workspace --no-frozen-lockfile)
-          # 在工作流内存中临时为 esbuild 注入 external 配置，不修改仓库源文件
-          sed -i "s/platform: 'browser',/platform: 'browser', external: ['dgram', 'fs', 'net', 'stream\/promises', 'tls', 'node:*'],/" esbuild.js
-          npm run build
-          test -f dist/_worker.js
+      # 4. 安装主项目依赖
+      - name: Install Main Dependencies
+        run: npm install
 
-      - name: 部署到 Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
-          wranglerVersion: '4.110.0'
-          command: deploy --compatibility-flags=nodejs_compat
+      # 5. 安装 Sub-Store 后端依赖
+      - name: Install Backend Dependencies
+        run: |
+          cd src/sub/backend
+          pnpm install --ignore-workspace --no-frozen-lockfile
+
+      # 6. 构建 Worker
+      - name: Build Worker
+        run: |
+          cd "$GITHUB_WORKSPACE"
+
+          sed -i "s/platform: 'browser',/platform: 'browser', external: ['dgram', 'fs', 'net', 'stream\/promises', 'tls', 'node:*'],/" esbuild.js
+
+          npm run build
+
+          test -s dist/_worker.js
+
+          echo "Worker build completed."
+
+      # 7. 安装 Wrangler
+      - name: Setup Wrangler
+        run: npm install --global wrangler@4.110.0
+
+      # 8. 部署 Worker
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          wrangler deploy \
+            --no-bundle \
+            --compatibility-flags=nodejs_compat
+
+      # 9. 部署完成
+      - name: Deployment Summary
+        if: success()
+        run: |
+          echo "## Sub-Store Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          echo "Worker: sub-store-node" >> $GITHUB_STEP_SUMMARY
+          echo "Deployment completed." >> $GITHUB_STEP_SUMMARY
