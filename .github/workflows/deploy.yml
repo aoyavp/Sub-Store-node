@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. 拉取仓库及所有子模块
+      # 1. 拉取仓库和所有子模块
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
@@ -45,38 +45,56 @@ jobs:
       # 4. 检查 Sub-Store 子模块
       - name: Verify Submodule
         run: |
-          echo "Checking Sub-Store submodule..."
           test -f src/sub/backend/package.json || {
             echo "ERROR: Sub-Store submodule is missing!"
             exit 1
           }
-          echo "Submodule initialized successfully."
+          echo "Submodule OK"
 
       # 5. 安装依赖
-      # 不强制锁文件一致，避免依赖版本不匹配导致安装失败
       - name: Install Dependencies
         run: pnpm install --no-frozen-lockfile
 
-      # 6. 清除旧构建文件并重新构建
+      # 6. 临时调整 esbuild 构建平台
+      # 只修改 Actions 运行环境中的文件，不提交到 GitHub
+      - name: Adjust Build Platform
+        run: |
+          echo "Original build platform:"
+          grep -n "platform:" esbuild.js
+
+          sed -i "s/platform: 'browser'/platform: 'node'/" esbuild.js
+
+          echo "Updated build platform:"
+          grep -n "platform:" esbuild.js
+
+          grep -q "platform: 'node'" esbuild.js || {
+            echo "ERROR: Failed to update build platform!"
+            exit 1
+          }
+
+      # 7. 清理旧构建文件并重新构建
       - name: Build Worker
         run: |
           rm -rf dist
           pnpm build
 
-      # 7. 验证构建产物
+      # 8. 检查构建结果
       - name: Verify Build Output
         run: |
           if [ ! -s dist/_worker.js ]; then
-            echo "ERROR: dist/_worker.js does not exist or is empty!"
+            echo "ERROR: Worker build failed!"
+            echo "Checking dist directory:"
+            ls -lah dist || true
             exit 1
           fi
 
-          echo "Worker build completed successfully."
+          echo "Worker build successful!"
           ls -lh dist/_worker.js
 
-      # 8. 部署到 Cloudflare
+      # 9. 部署到 Cloudflare Workers
       - name: Deploy to Cloudflare
-        run: pnpm exec wrangler deploy
+        run: |
+          pnpm exec wrangler deploy --compatibility-flags=nodejs_compat
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
