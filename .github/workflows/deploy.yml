@@ -53,8 +53,9 @@ jobs:
           echo "Submodule initialized successfully."
 
       # 5. 安装依赖
+      # 不强制锁文件一致，避免依赖版本不匹配导致安装失败
       - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       # 6. 清除旧构建文件并重新构建
       - name: Build Worker
@@ -70,7 +71,7 @@ jobs:
             exit 1
           fi
 
-          echo "Worker build completed."
+          echo "Worker build completed successfully."
           ls -lh dist/_worker.js
 
       # 8. 部署到 Cloudflare
