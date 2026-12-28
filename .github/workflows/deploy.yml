@@ -11,13 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     name: Deploy Worker
     steps:
-      - name: Checkout 代码
+      - name: Checkout 代码及子模块
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: 设置 Node.js 环境
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: 安装依赖并构建
         run: |
