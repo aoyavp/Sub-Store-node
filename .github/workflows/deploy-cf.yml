@@ -3,7 +3,7 @@ name: Deploy Sub-Store to Cloudflare Workers
 on:
   push:
     branches:
-      - main
+      - main # 若你的默认分支是 master，请改为 master
   workflow_dispatch:
 
 jobs:
@@ -16,15 +16,16 @@ jobs:
         with:
           submodules: recursive
 
-      - name: 2. 安装 Node.js 22 环境
+      - name: 2. 安装 Node.js 22 与 pnpm 环境
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 3. 安装根目录及子模块依赖并构建
+      - name: 3. 启用 pnpm 并安装全部依赖及构建
         run: |
+          corepack enable
           npm install
-          npm install --prefix src/sub/backend
+          pnpm --dir src/sub/backend install --no-frozen-lockfile
           npm run build
 
       - name: 4. 部署至 Cloudflare Workers
