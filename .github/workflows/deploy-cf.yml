@@ -34,9 +34,11 @@ jobs:
       - name: Build project
         run: |
           VERSION=$(node -p "require('./src/sub/backend/package.json').version")
-          npx esbuild src/worker.js --bundle --minify --platform=node --format=esm \
+          npx esbuild src/worker.js --bundle --minify --platform=browser --format=esm \
             --inject:./node_modules/core-js/actual/object/has-own.js \
             --define:__VERSION__="\"$VERSION\"" \
+            --external:node:* --external:fs --external:tls --external:stream/promises \
+            --external:path --external:crypto --external:http --external:https --external:net --external:os --external:url --external:util --external:zlib --external:stream --external:events --external:buffer --external:child_process \
             --outfile=dist/_worker.js
 
       - name: Deploy to Cloudflare Workers
