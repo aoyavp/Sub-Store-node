@@ -3,7 +3,7 @@ name: Deploy Sub-Store to Cloudflare Workers
 on:
   push:
     branches:
-      - main
+      - main # 若默认分支为 master 请修改此处
   workflow_dispatch:
 
 jobs:
@@ -33,12 +33,11 @@ jobs:
 
       - name: Build project
         run: |
-          # 如果原版 pnpm build 没生成 dist/_worker.js，则打印详细日志或使用兼容参数兜底打包
-          pnpm build
-          if [ ! -f "dist/_worker.js" ]; then
-            echo "原版 build 未生成文件，尝试使用兼容参数打包..."
-            npx esbuild src/worker.js --bundle --minify --platform=browser --format=esm --inject:./node_modules/core-js/actual/object/has-own.js --define:__VERSION__='"latest"' --external:node:* --outfile=dist/_worker.js
-          fi
+          VERSION=$(node -p "require('./src/sub/backend/package.json').version")
+          npx esbuild src/worker.js --bundle --minify --platform=node --format=esm \
+            --inject:./node_modules/core-js/actual/object/has-own.js \
+            --define:__VERSION__="\"$VERSION\"" \
+            --outfile=dist/_worker.js
 
       - name: Deploy to Cloudflare Workers
         env:
