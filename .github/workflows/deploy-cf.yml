@@ -3,7 +3,7 @@ name: Deploy Sub-Store to Cloudflare Workers
 on:
   push:
     branches:
-      - main # 若默认分支为 master 请修改此处
+      - main
   workflow_dispatch:
 
 jobs:
@@ -14,7 +14,7 @@ jobs:
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
-          submodules: recursive # 拉取内置的 Sub-Store 子模块
+          submodules: recursive
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -26,13 +26,19 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies (Hoisted mode)
+      - name: Install dependencies
         run: |
           pnpm install --no-frozen-lockfile --pm-on-fail=ignore --config.node-linker=hoisted
           pnpm --dir src/sub/backend install --no-frozen-lockfile --pm-on-fail=ignore --config.node-linker=hoisted
 
       - name: Build project
-        run: pnpm build
+        run: |
+          # 如果原版 pnpm build 没生成 dist/_worker.js，则打印详细日志或使用兼容参数兜底打包
+          pnpm build
+          if [ ! -f "dist/_worker.js" ]; then
+            echo "原版 build 未生成文件，尝试使用兼容参数打包..."
+            npx esbuild src/worker.js --bundle --minify --platform=browser --format=esm --inject:./node_modules/core-js/actual/object/has-own.js --define:__VERSION__='"latest"' --external:node:* --outfile=dist/_worker.js
+          fi
 
       - name: Deploy to Cloudflare Workers
         env:
