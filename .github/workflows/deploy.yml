@@ -3,7 +3,7 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches:
-      - main # 若默认分支为 master，请改为 master
+      - main # 如果你的仓库默认分支是 master，请改为 master
   workflow_dispatch:
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
       - name: 安装依赖并构建
         run: |
           npm install
-          pnpm install --dir src/sub/backend
+          (cd src/sub/backend && pnpm install --ignore-workspace)
           npm run build
           test -f dist/_worker.js
 
