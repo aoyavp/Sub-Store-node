@@ -3,7 +3,7 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches:
-      - main # 请确保与你仓库的默认分支一致
+      - main
 
 jobs:
   deploy:
@@ -27,9 +27,8 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --no-frozen-lockfile
 
-      # 替代原 pnpm build，保留版本号注入逻辑并排除 Node 原生模块
       - name: Build Worker
         run: |
           node -e '
